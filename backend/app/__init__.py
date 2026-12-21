@@ -1,0 +1,1 @@
+"""CashBuddy AI Backend Application."""
