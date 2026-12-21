@@ -24,6 +24,14 @@ export default function OnboardingPage() {
   const [step, setStep] = useState(1)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [welcomeMsg, setWelcomeMsg] = useState(() => {
+    const val = sessionStorage.getItem('cb_registration_success')
+    if (val) {
+      sessionStorage.removeItem('cb_registration_success')
+      return 'Account created successfully! Welcome to CashBuddy AI.'
+    }
+    return ''
+  })
   const [form, setForm] = useState({
     current_balance: '',
     monthly_income: '',
@@ -100,6 +108,11 @@ export default function OnboardingPage() {
           <div className="h-full bg-emerald-500 transition-all duration-300" style={{ width: step === 1 ? '50%' : '100%' }} />
         </div>
 
+        {welcomeMsg && (
+          <div className="mb-4">
+            <AlertBanner type="success" onClose={() => setWelcomeMsg('')}>{welcomeMsg}</AlertBanner>
+          </div>
+        )}
         {error && <div className="mb-4"><AlertBanner type="error">{error}</AlertBanner></div>}
 
         {step === 1 ? (

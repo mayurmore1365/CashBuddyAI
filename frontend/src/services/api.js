@@ -48,8 +48,7 @@ api.interceptors.response.use(
     const isAuthRoute =
       original?.url?.includes('/auth/login') ||
       original?.url?.includes('/auth/register') ||
-      original?.url?.includes('/auth/refresh') ||
-      original?.url?.includes('/auth/verify-otp')
+      original?.url?.includes('/auth/refresh')
 
     if (error.response?.status === 401 && !original?._retry && !isAuthRoute) {
       const refresh = tokenStore.getRefresh()

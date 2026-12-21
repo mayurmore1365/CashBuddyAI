@@ -9,7 +9,6 @@ import {
   LoginPage,
   RegisterPage,
   ResetPasswordPage,
-  VerifyOTPPage,
 } from './pages/AuthPages'
 import OnboardingPage from './pages/OnboardingPage'
 import DashboardPage from './pages/DashboardPage'
@@ -55,7 +54,6 @@ export default function App() {
             <Route path="/" element={<LandingPage />} />
             <Route path="/register" element={<GuestOnly><RegisterPage /></GuestOnly>} />
             <Route path="/login" element={<GuestOnly><LoginPage /></GuestOnly>} />
-            <Route path="/verify-otp" element={<VerifyOTPPage />} />
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
 

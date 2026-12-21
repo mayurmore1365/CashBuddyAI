@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowRight, KeyRound, MailCheck, ShieldCheck } from 'lucide-react'
+import { ArrowRight, KeyRound, ShieldCheck } from 'lucide-react'
 import Logo from '../components/Logo'
 import { AlertBanner } from '../components/UI'
 import { useAuth } from '../context/AuthContext'
@@ -25,6 +25,7 @@ function AuthShell({ title, subtitle, children, footer }) {
 
 export function RegisterPage() {
   const navigate = useNavigate()
+  const { acceptSession } = useAuth()
   const [form, setForm] = useState({ full_name: '', email: '', password: '', confirm_password: '' })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -39,14 +40,9 @@ export function RegisterPage() {
     setLoading(true)
     try {
       const { data } = await api.post('/auth/register', form)
-      navigate('/verify-otp', {
-        state: {
-          email: form.email.trim().toLowerCase(),
-          message: data.message,
-          emailDelivered: data.email_delivered,
-          devOtpPreview: data.dev_otp_preview || null,
-        },
-      })
+      acceptSession(data)
+      sessionStorage.setItem('cb_registration_success', 'true')
+      navigate(data.user.onboarding_completed ? '/dashboard' : '/onboarding')
     } catch (err) {
       setError(extractErrorMessage(err))
     } finally {
@@ -79,98 +75,12 @@ export function RegisterPage() {
           <input type="password" className="input" required value={form.confirm_password} onChange={(e) => setForm({ ...form, confirm_password: e.target.value })} placeholder="Re-enter password" />
         </div>
         <button type="submit" disabled={loading} className="btn-primary w-full py-2.5">
-          {loading ? 'Creating account...' : <>Continue to Verification <ArrowRight className="h-4 w-4" /></>}
+          {loading ? 'Creating account...' : <>Create Account <ArrowRight className="h-4 w-4" /></>}
         </button>
       </form>
       <p className="text-[11px] text-slate-400 mt-5 text-center flex items-center justify-center gap-1.5">
         <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" /> Password hashed securely with Argon2id
       </p>
-    </AuthShell>
-  )
-}
-
-export function VerifyOTPPage() {
-  const navigate = useNavigate()
-  const { acceptSession } = useAuth()
-  const state = window.history.state?.usr || {}
-  const [email, setEmail] = useState(state.email || '')
-  const [otp, setOtp] = useState('')
-  const [info, setInfo] = useState(state.message || '')
-  const [devPreview, setDevPreview] = useState(state.devOtpPreview || null)
-  const [error, setError] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [resending, setResending] = useState(false)
-
-  const handleVerify = async (e) => {
-    e.preventDefault()
-    setError('')
-    setLoading(true)
-    try {
-      const { data } = await api.post('/auth/verify-otp', { email: email.trim().toLowerCase(), otp: otp.trim() })
-      acceptSession(data)
-      navigate(data.user.onboarding_completed ? '/dashboard' : '/onboarding')
-    } catch (err) {
-      setError(extractErrorMessage(err))
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handleResend = async () => {
-    setError('')
-    setResending(true)
-    try {
-      const { data } = await api.post('/auth/resend-otp', { email: email.trim().toLowerCase() })
-      setInfo(data.message)
-      if (data.dev_otp_preview) setDevPreview(data.dev_otp_preview)
-    } catch (err) {
-      setError(extractErrorMessage(err))
-    } finally {
-      setResending(false)
-    }
-  }
-
-  return (
-    <AuthShell
-      title="Verify your email"
-      subtitle="Enter the 6-digit single-use verification code (valid for 5 minutes)."
-      footer={<Link to="/login" className="font-semibold text-blue-600 hover:underline">Back to Sign in</Link>}
-    >
-      <form onSubmit={handleVerify} className="space-y-4">
-        <div className="flex items-center justify-center mb-2">
-          <div className="h-12 w-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 flex items-center justify-center">
-            <MailCheck className="h-6 w-6" />
-          </div>
-        </div>
-        {info && <AlertBanner type="info">{info}</AlertBanner>}
-        {devPreview && (
-          <AlertBanner type="warning" title="Development Mode OTP Preview">
-            Email provider is not configured. Use code: <span className="font-mono font-bold text-base tracking-widest">{devPreview}</span>
-          </AlertBanner>
-        )}
-        {error && <AlertBanner type="error">{error}</AlertBanner>}
-        <div>
-          <label className="label">Email Address</label>
-          <input type="email" className="input" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        </div>
-        <div>
-          <label className="label">6-Digit OTP</label>
-          <input
-            className="input text-center font-mono text-xl tracking-[0.5em]"
-            maxLength={6}
-            required
-            placeholder="000000"
-            value={otp}
-            onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-          />
-        </div>
-        <button type="submit" disabled={loading || otp.length !== 6} className="btn-emerald w-full py-2.5">
-          {loading ? 'Verifying...' : 'Verify & Continue'}
-        </button>
-        <button type="button" onClick={handleResend} disabled={resending || !email} className="btn-secondary w-full py-2 text-xs">
-          {resending ? 'Sending...' : 'Resend verification code'}
-        </button>
-      </form>
     </AuthShell>
   )
 }

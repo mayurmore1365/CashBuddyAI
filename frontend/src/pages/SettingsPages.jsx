@@ -87,7 +87,7 @@ export function SettingsPage() {
             <input className="input" value={profile.full_name} onChange={(e) => setProfile({ ...profile, full_name: e.target.value })} />
           </div>
           <div>
-            <label className="label">Email (verified)</label>
+            <label className="label">Email Address</label>
             <input className="input opacity-65" value={user?.email || ''} disabled />
           </div>
           <div>
@@ -360,7 +360,7 @@ export function ConnectedAccountsPage() {
             <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 flex items-center justify-between">
               <div>
                 <p className="font-semibold">Email Delivery ({info.integrations.email_provider})</p>
-                <p className="text-xs text-slate-500">OTP verification & password reset emails</p>
+                <p className="text-xs text-slate-500">Password reset emails</p>
               </div>
               <Badge variant={info.integrations.email_configured ? 'green' : 'amber'}>
                 {info.integrations.email_configured ? 'Configured' : 'Env Required'}

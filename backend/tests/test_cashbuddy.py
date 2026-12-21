@@ -13,16 +13,18 @@ from fastapi.testclient import TestClient
 # Configure isolated test environment BEFORE importing app modules
 os.environ["DATABASE_URL"] = "sqlite:///./test_cashbuddy.db"
 os.environ["ENVIRONMENT"] = "development"
-os.environ["ALLOW_DEV_OTP_PREVIEW"] = "true"
+os.environ["ALLOW_DEV_RESET_PREVIEW"] = "true"
 os.environ["EMAIL_PROVIDER"] = "console"
 os.environ["AI_PROVIDER"] = "disabled"
 os.environ["SECRET_KEY"] = "test-only-super-secret-key-at-least-32-chars"
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.core.database import Base, engine
+from app.core.database import Base, SessionLocal, engine
 from app.core.rate_limit import rate_limiter
+from app.core.security import hash_password
 from app.main import app
+from app.models.user import User
 
 
 @pytest.fixture(scope="module")
@@ -51,23 +53,85 @@ def _register_and_login(client: TestClient, email: str, password: str = "StrongP
         "confirm_password": password,
     })
     assert reg.status_code == 201, reg.text
-    otp = reg.json()["dev_otp_preview"]
-    assert len(otp) == 6 and otp.isdigit()
-
-    # Wrong OTP fails gracefully
-    bad = client.post("/api/auth/verify-otp", json={"email": email, "otp": "000000" if otp != "000000" else "999999"})
-    assert bad.status_code == 400
-
-    # Correct OTP succeeds and activates account
-    ver = client.post("/api/auth/verify-otp", json={"email": email, "otp": otp})
-    assert ver.status_code == 200, ver.text
-    tokens = ver.json()
+    tokens = reg.json()
+    assert "access_token" in tokens and "refresh_token" in tokens
+    assert "dev_otp_preview" not in tokens
+    assert "otp_expires_in_minutes" not in tokens
     assert tokens["user"]["is_email_verified"] is True
+    assert tokens["user"]["onboarding_completed"] is False
 
-    # OTP is single-use
-    reuse = client.post("/api/auth/verify-otp", json={"email": email, "otp": otp})
-    assert reuse.status_code == 400
+    # Immediate login with newly registered account works
+    immediate_login = client.post("/api/auth/login", json={"email": email, "password": password})
+    assert immediate_login.status_code == 200, immediate_login.text
     return tokens
+
+
+def test_otp_removed_and_legacy_accounts_supported(client):
+    rate_limiter.reset()
+    # Removed OTP endpoints return 404
+    assert client.post("/api/auth/verify-otp", json={"email": "x@example.com", "otp": "123456"}).status_code == 404
+    assert client.post("/api/auth/resend-otp", json={"email": "x@example.com"}).status_code == 404
+
+    # Seed legacy unverified, verified, and inactive accounts in isolated test DB
+    db = SessionLocal()
+    try:
+        db.add_all([
+            User(
+                full_name="Legacy Unverified",
+                email="legacy.unverified@example.com",
+                password_hash=hash_password("LegacyPass1!"),
+                is_email_verified=False,
+                is_active=True,
+            ),
+            User(
+                full_name="Legacy Verified",
+                email="legacy.verified@example.com",
+                password_hash=hash_password("LegacyPass1!"),
+                is_email_verified=True,
+                is_active=True,
+            ),
+            User(
+                full_name="Inactive User",
+                email="inactive@example.com",
+                password_hash=hash_password("LegacyPass1!"),
+                is_email_verified=False,
+                is_active=False,
+            ),
+        ])
+        db.commit()
+    finally:
+        db.close()
+
+    # Existing unverified account can log in with valid password (DB flag remains False)
+    u_ok = client.post("/api/auth/login", json={"email": "legacy.unverified@example.com", "password": "LegacyPass1!"})
+    assert u_ok.status_code == 200, u_ok.text
+    assert u_ok.json()["user"]["is_email_verified"] is False
+
+    # Wrong password rejected
+    assert client.post("/api/auth/login", json={"email": "legacy.unverified@example.com", "password": "WrongPassword!"}).status_code == 401
+
+    # Duplicate registration against existing unverified account returns 409
+    assert client.post("/api/auth/register", json={
+        "full_name": "Attacker",
+        "email": "legacy.unverified@example.com",
+        "password": "AttackerPass1!",
+        "confirm_password": "AttackerPass1!",
+    }).status_code == 409
+
+    # Existing verified account still logs in and rejects wrong password
+    assert client.post("/api/auth/login", json={"email": "legacy.verified@example.com", "password": "LegacyPass1!"}).status_code == 200
+    assert client.post("/api/auth/login", json={"email": "legacy.verified@example.com", "password": "WrongPassword!"}).status_code == 401
+
+    # Duplicate registration against existing verified account returns 409
+    assert client.post("/api/auth/register", json={
+        "full_name": "Duplicate",
+        "email": "legacy.verified@example.com",
+        "password": "AnotherPass1!",
+        "confirm_password": "AnotherPass1!",
+    }).status_code == 409
+
+    # Inactive account is still rejected
+    assert client.post("/api/auth/login", json={"email": "inactive@example.com", "password": "LegacyPass1!"}).status_code == 403
 
 
 def _auth_header(token: str):

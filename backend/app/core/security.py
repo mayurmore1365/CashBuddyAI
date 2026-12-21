@@ -29,13 +29,8 @@ def verify_password(plain_password: str, password_hash: str) -> bool:
         return False
 
 
-def generate_otp() -> str:
-    """Cryptographically secure 6-digit OTP."""
-    return f"{secrets.randbelow(1_000_000):06d}"
-
-
 def hash_secret_token(raw_token: str) -> str:
-    """Keyed SHA-256 hash for OTPs, refresh tokens, and reset tokens."""
+    """Keyed SHA-256 hash for refresh tokens and password reset tokens."""
     return hmac.new(
         settings.SECRET_KEY.encode("utf-8"),
         raw_token.encode("utf-8"),

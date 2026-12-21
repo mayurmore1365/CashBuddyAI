@@ -210,7 +210,7 @@ export default function LandingPage() {
               </div>
               <h2 className="text-3xl font-extrabold tracking-tight mb-4">Your financial data stays strictly yours</h2>
               <p className="text-slate-300 text-sm leading-relaxed mb-6">
-                Built with Argon2id password hashing, rotating JWT refresh tokens, single-use hashed OTP verification, strict user-level backend authorization, decimal-safe monetary storage, and full data export & deletion controls.
+                Built with Argon2id password hashing, rotating JWT refresh tokens, strict user-level backend authorization, decimal-safe monetary storage, and full data export & deletion controls.
               </p>
               <Link to="/register" className="btn-emerald px-5 py-2.5">Create Secure Account</Link>
             </div>

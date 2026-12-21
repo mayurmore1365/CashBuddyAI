@@ -39,7 +39,7 @@ class Settings(BaseSettings):
     EMAIL_FROM: str = "no-reply@cashbuddy.ai"
     RESEND_API_KEY: str = ""
     SENDGRID_API_KEY: str = ""
-    ALLOW_DEV_OTP_PREVIEW: bool = False
+    ALLOW_DEV_RESET_PREVIEW: bool = False
 
     # AI
     AI_PROVIDER: str = "gemini"  # gemini | openai_compatible | disabled
