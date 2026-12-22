@@ -388,3 +388,60 @@ def test_budgets_goals_subscriptions_intelligence_ai_and_reports(client):
     assert notifs.status_code == 200
     exp = client.get("/api/users/privacy/export", headers=hdr)
     assert exp.status_code == 200 and "transactions" in exp.json()
+
+
+def test_dashboard_month_selector(client):
+    alice_login = client.post("/api/auth/login", json={"email": "alice@example.com", "password": "NewStrongPassword2!"})
+    hdr = _auth_header(alice_login.json()["access_token"])
+
+    # Add known November 2026 income/expense and budget (isolated test DB)
+    cats = client.get("/api/categories?type=expense", headers=hdr).json()
+    food_id = next(c["id"] for c in cats if c["name"] == "Food")
+    assert client.post("/api/transactions", headers=hdr, json={
+        "title": "Nov Salary",
+        "amount": "50000.00",
+        "transaction_type": "income",
+        "transaction_date": "2026-11-05",
+    }).status_code == 201
+    assert client.post("/api/transactions", headers=hdr, json={
+        "title": "Nov Swiggy",
+        "amount": "1200.00",
+        "transaction_type": "expense",
+        "category_id": food_id,
+        "transaction_date": "2026-11-12",
+    }).status_code == 201
+    assert client.post("/api/budgets", headers=hdr, json={
+        "category_id": food_id,
+        "month": 11,
+        "year": 2026,
+        "amount": "3000.00",
+    }).status_code == 201
+
+    # Default (current month = December 2026) keeps working identically
+    default_sum = client.get("/api/dashboard/summary", headers=hdr).json()
+    assert default_sum["period_label"] == date.today().strftime("%B %Y")
+    latest_balance = default_sum["current_balance"]
+
+    # November 2026 returns exact November metrics while keeping latest current_balance
+    nov_sum = client.get("/api/dashboard/summary?year=2026&month=11", headers=hdr).json()
+    assert nov_sum["period_label"] == "November 2026"
+    assert nov_sum["monthly_income"] == 50000.0
+    assert nov_sum["monthly_expenses"] == 1200.0
+    assert nov_sum["monthly_savings"] == 48800.0
+    assert nov_sum["savings_rate"] == 97.6
+    assert nov_sum["total_budget"] == 3000.0
+    assert nov_sum["remaining_budget"] == 1800.0
+    assert nov_sum["current_balance"] == latest_balance
+
+    # Charts & insights update for November 2026
+    nov_charts = client.get("/api/dashboard/charts?months=6&year=2026&month=11", headers=hdr).json()
+    assert nov_charts["income_vs_expenses"][-1]["month"] == "Nov 26"
+    assert any(item["name"] == "Food" and item["value"] == 1200.0 for item in nov_charts["spending_breakdown"])
+    assert len(nov_charts["cash_flow_trend"]) == 30
+
+    nov_insights = client.get("/api/dashboard/insights?year=2026&month=11", headers=hdr)
+    assert nov_insights.status_code == 200
+    assert "insights" in nov_insights.json()
+
+    # Invalid month rejected
+    assert client.get("/api/dashboard/summary?year=2026&month=13", headers=hdr).status_code == 422

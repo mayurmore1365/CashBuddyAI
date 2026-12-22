@@ -30,7 +30,8 @@ MERCHANT_KEYWORDS = {
     "Food": [
         "swiggy", "zomato", "dominos", "mcdonald", "kfc", "burger king", "starbucks",
         "cafe", "restaurant", "dine", "biryani", "bakery", "chai", "pizza", "subway",
-        "haldiram", "barbeque", "eatclub", "box8", "behrouz",
+        "haldiram", "barbeque", "eatclub", "box8", "behrouz", "bakers", "sweet", "dhaba",
+        "canteen", "kitchen", "foods", "coffee",
     ],
     "Groceries": [
         "blinkit", "zepto", "instamart", "bigbasket", "dmart", "d-mart", "reliance smart",
@@ -40,7 +41,8 @@ MERCHANT_KEYWORDS = {
     "Transportation": [
         "uber", "ola", "rapido", "namma yatri", "metro", "irctc", "petrol", "diesel",
         "hpcl", "bpcl", "indian oil", "iocl", "fastag", "toll", "parking", "fuel",
-        "redbus", "auto", "cab",
+        "redbus", "auto", "cab", "bharat petroleum", "hindustan petroleum", "shell ",
+        "fuel station", "pump", "bmtc", "best bus", "dmrc",
     ],
     "Shopping": [
         "amazon", "flipkart", "myntra", "ajio", "meesho", "nykaa", "tata cliq",
@@ -98,6 +100,9 @@ MERCHANT_KEYWORDS = {
     "Investments": [
         "dividend", "interest credited", "int.pd", "mutual fund redemption", "fd maturity",
         "zerodha", "groww", "upstox", "kuvera", "coin",
+    ],
+    "Other Income": [
+        "refund", "cashback", "reimbursement", "reward",
     ],
 }
 

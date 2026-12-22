@@ -37,22 +37,34 @@ router = APIRouter(tags=["Dashboard, Intelligence, AI & Reports"])
 
 # --- DASHBOARD ---
 @router.get("/dashboard/summary")
-def dashboard_summary(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return get_dashboard_summary(db, current_user.id)
+def dashboard_summary(
+    year: Optional[int] = Query(default=None, ge=2020, le=2100),
+    month: Optional[int] = Query(default=None, ge=1, le=12),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return get_dashboard_summary(db, current_user.id, year=year, month=month)
 
 
 @router.get("/dashboard/charts")
 def dashboard_charts(
     months: int = Query(default=6, ge=3, le=12),
+    year: Optional[int] = Query(default=None, ge=2020, le=2100),
+    month: Optional[int] = Query(default=None, ge=1, le=12),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return get_dashboard_charts(db, current_user.id, months=months)
+    return get_dashboard_charts(db, current_user.id, months=months, year=year, month=month)
 
 
 @router.get("/dashboard/insights")
-def dashboard_insights(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return {"insights": generate_personalized_insights(db, current_user.id)}
+def dashboard_insights(
+    year: Optional[int] = Query(default=None, ge=2020, le=2100),
+    month: Optional[int] = Query(default=None, ge=1, le=12),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    return {"insights": generate_personalized_insights(db, current_user.id, year=year, month=month)}
 
 
 # --- FINANCIAL INTELLIGENCE ---

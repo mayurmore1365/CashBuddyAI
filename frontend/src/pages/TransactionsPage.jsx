@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeftRight,
+  Calendar,
   ChevronLeft,
   ChevronRight,
   Edit3,
@@ -12,11 +13,13 @@ import {
   Upload,
 } from 'lucide-react'
 import { AlertBanner, Badge, EmptyState, Modal, PageHeader, Spinner } from '../components/UI'
+import { usePeriod } from '../context/PeriodContext'
 import api from '../services/api'
 import { extractErrorMessage, formatDate, formatINR, todayISO } from '../utils/format'
 
 export default function TransactionsPage() {
   const [params] = useSearchParams()
+  const { monthOptions, selectedPeriod, setSelectedPeriod, selectedOption: selectedOpt } = usePeriod()
   const [data, setData] = useState({ items: [], total: 0, page: 1, total_pages: 1 })
   const [categories, setCategories] = useState([])
   const [mlStatus, setMlStatus] = useState(null)
@@ -26,8 +29,6 @@ export default function TransactionsPage() {
     search: params.get('search') || '',
     category_id: '',
     transaction_type: '',
-    date_from: '',
-    date_to: '',
     needs_review: params.get('needs_review') === 'true' ? 'true' : '',
     sort_by: 'transaction_date',
     sort_order: 'desc',
@@ -52,6 +53,8 @@ export default function TransactionsPage() {
       Object.entries(filters).forEach(([k, v]) => {
         if (v !== '' && v !== null && v !== undefined) q.set(k, v)
       })
+      q.set('date_from', selectedOpt.dateFrom)
+      q.set('date_to', selectedOpt.dateTo)
       q.set('page_size', '15')
       const [txRes, catRes, mlRes] = await Promise.all([
         api.get(`/transactions?${q.toString()}`),
@@ -66,7 +69,7 @@ export default function TransactionsPage() {
     } finally {
       setLoading(false)
     }
-  }, [filters])
+  }, [filters, selectedOpt.dateFrom, selectedOpt.dateTo])
 
   useEffect(() => { loadData() }, [loadData])
 
@@ -144,8 +147,28 @@ export default function TransactionsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Transactions"
-        subtitle={`${data.total} total transaction(s) recorded`}
+        title={
+          <span className="inline-flex flex-wrap items-center gap-3">
+            <span>Transactions</span>
+            <span className="relative inline-flex items-center">
+              <Calendar className="h-3.5 w-3.5 text-slate-400 pointer-events-none absolute left-3" />
+              <select
+                aria-label="Select month"
+                value={selectedPeriod}
+                onChange={(e) => {
+                  setSelectedPeriod(e.target.value)
+                  setFilters((prev) => ({ ...prev, page: 1 }))
+                }}
+                className="input py-1.5 pl-8 pr-7 text-sm font-semibold w-auto cursor-pointer"
+              >
+                {monthOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </span>
+          </span>
+        }
+        subtitle={`${data.total} transaction(s) in ${selectedOpt.label}`}
         actions={
           <>
             <button onClick={() => setCatModalOpen(true)} className="btn-secondary">
@@ -236,8 +259,8 @@ export default function TransactionsPage() {
       ) : data.items.length === 0 ? (
         <EmptyState
           icon={ArrowLeftRight}
-          title="No transactions found"
-          description="Add a transaction manually or upload a bank statement to start tracking your cash flow."
+          title={`No transactions found for ${selectedOpt.label}`}
+          description="Try selecting another month, adjusting your filters, or adding a transaction."
           action={<button onClick={openCreate} className="btn-primary"><Plus className="h-4 w-4" /> Add Transaction</button>}
         />
       ) : (

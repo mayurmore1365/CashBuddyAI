@@ -65,12 +65,29 @@ def build_dedup_fingerprint(
     tx_type: str,
     description: str,
     merchant: Optional[str] = None,
+    reference_id: Optional[str] = None,
+    reference_type: Optional[str] = None,
+    occurrence_index: int = 0,
 ) -> str:
-    """Deterministic SHA-256 fingerprint to prevent duplicate transaction imports."""
+    """Deterministic SHA-256 fingerprint to prevent duplicate transaction imports.
+
+    Priority:
+      1. Explicit UPI Transaction ID
+      2. Explicit Bank Reference / UTR / Cheque ID
+      3. Normalized fallback using date, amount, direction, description (+ occurrence index)
+    """
+    ref_clean = re.sub(r"[^a-zA-Z0-9]", "", (reference_id or "").strip()).lower()
+    if ref_clean and len(ref_clean) >= 6:
+        ref_kind = (reference_type or "ref").strip().lower()
+        raw = f"ref|{ref_kind}|{ref_clean}"
+        return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
     norm_desc = re.sub(r"\s+", " ", (description or merchant or "").strip().lower())
     norm_amt = f"{to_decimal(amount):.2f}"
-    raw = f"{tx_date.isoformat()}|{norm_amt}|{tx_type.lower()}|{norm_desc[:120]}"
-    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+    base = f"fb|{tx_date.isoformat()}|{norm_amt}|{tx_type.lower()}|{norm_desc[:120]}"
+    if occurrence_index > 0:
+        base = f"{base}|occ:{occurrence_index}"
+    return hashlib.sha256(base.encode("utf-8")).hexdigest()
 
 
 def safe_float_for_chart(value: Decimal) -> float:

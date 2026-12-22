@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Spinner } from './components/UI'
 import { AuthProvider, useAuth } from './context/AuthContext'
+import { PeriodProvider } from './context/PeriodContext'
 import { ThemeProvider } from './context/ThemeContext'
 import AppLayout from './layouts/AppLayout'
 import LandingPage from './pages/LandingPage'
@@ -48,7 +49,8 @@ export default function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
-        <BrowserRouter>
+        <PeriodProvider>
+          <BrowserRouter>
           <Routes>
             {/* Public Marketing & Auth Routes */}
             <Route path="/" element={<LandingPage />} />
@@ -96,6 +98,7 @@ export default function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>
+        </PeriodProvider>
       </AuthProvider>
     </ThemeProvider>
   )

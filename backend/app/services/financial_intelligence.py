@@ -52,10 +52,24 @@ def get_period_totals(db: Session, user_id: UUID, start_date: date, end_date: da
     return {"income": inc, "expenses": exp, "savings": inc - exp}
 
 
-def get_dashboard_summary(db: Session, user_id: UUID) -> dict:
+def _resolve_period(year: Optional[int] = None, month: Optional[int] = None):
     today = date.today()
-    m_start, m_end = _month_bounds(today.year, today.month)
-    p_year, p_month = _prev_month(today.year, today.month)
+    sel_year = year if year is not None else today.year
+    sel_month = month if month is not None else today.month
+    sel_date = date(sel_year, sel_month, 1)
+    is_current_month = (sel_year == today.year and sel_month == today.month)
+    return sel_year, sel_month, sel_date, is_current_month, today
+
+
+def get_dashboard_summary(
+    db: Session,
+    user_id: UUID,
+    year: Optional[int] = None,
+    month: Optional[int] = None,
+) -> dict:
+    sel_year, sel_month, sel_date, _is_curr, _today = _resolve_period(year, month)
+    m_start, m_end = _month_bounds(sel_year, sel_month)
+    p_year, p_month = _prev_month(sel_year, sel_month)
     pm_start, pm_end = _month_bounds(p_year, p_month)
 
     profile = db.query(UserProfile).filter(UserProfile.user_id == user_id).first()
@@ -76,7 +90,7 @@ def get_dashboard_summary(db: Session, user_id: UUID) -> dict:
 
     budgets = (
         db.query(Budget)
-        .filter(Budget.user_id == user_id, Budget.month == today.month, Budget.year == today.year)
+        .filter(Budget.user_id == user_id, Budget.month == sel_month, Budget.year == sel_year)
         .all()
     )
     total_budget = sum((to_decimal(b.amount) for b in budgets), Decimal("0.00"))
@@ -124,17 +138,25 @@ def get_dashboard_summary(db: Session, user_id: UUID) -> dict:
         "transaction_count": tx_count,
         "review_inbox_count": review_count,
         "has_transactions": tx_count > 0,
-        "period_label": today.strftime("%B %Y"),
+        "selected_year": sel_year,
+        "selected_month": sel_month,
+        "period_label": sel_date.strftime("%B %Y"),
     }
 
 
-def get_dashboard_charts(db: Session, user_id: UUID, months: int = 6) -> dict:
-    today = date.today()
-    m_start, m_end = _month_bounds(today.year, today.month)
+def get_dashboard_charts(
+    db: Session,
+    user_id: UUID,
+    months: int = 6,
+    year: Optional[int] = None,
+    month: Optional[int] = None,
+) -> dict:
+    sel_year, sel_month, _sel_date, is_current_month, today = _resolve_period(year, month)
+    m_start, m_end = _month_bounds(sel_year, sel_month)
 
-    # 1. Income vs Expenses & Monthly Spending Trend (last N months)
+    # 1. Income vs Expenses & Monthly Spending Trend (N months ending at selected month)
     monthly_series = []
-    y, m = today.year, today.month
+    y, m = sel_year, sel_month
     periods = []
     for _ in range(months):
         periods.append((y, m))
@@ -156,7 +178,7 @@ def get_dashboard_charts(db: Session, user_id: UUID, months: int = 6) -> dict:
             "target": safe_float_for_chart(savings_target),
         })
 
-    # 2. Category Spending Breakdown (current month)
+    # 2. Category Spending Breakdown (selected month)
     cat_txs = (
         db.query(Transaction)
         .filter(
@@ -179,11 +201,22 @@ def get_dashboard_charts(db: Session, user_id: UUID, months: int = 6) -> dict:
         for name, val in sorted(cat_totals.items(), key=lambda x: x[1], reverse=True)
     ]
 
-    # 3. Daily Cash Flow Trend (last 30 days)
-    start_30 = today - timedelta(days=29)
+    # 3. Daily Cash Flow Trend (last 30 days for current month; full calendar month for past months)
+    if is_current_month:
+        trend_start = today - timedelta(days=29)
+        trend_end = today
+    else:
+        trend_start = m_start
+        trend_end = m_end
+    trend_days = (trend_end - trend_start).days + 1
+
     recent_txs = (
         db.query(Transaction)
-        .filter(Transaction.user_id == user_id, Transaction.transaction_date >= start_30)
+        .filter(
+            Transaction.user_id == user_id,
+            Transaction.transaction_date >= trend_start,
+            Transaction.transaction_date <= trend_end,
+        )
         .all()
     )
     daily_inc: Dict[date, Decimal] = defaultdict(lambda: Decimal("0.00"))
@@ -195,8 +228,8 @@ def get_dashboard_charts(db: Session, user_id: UUID, months: int = 6) -> dict:
             daily_exp[t.transaction_date] += to_decimal(t.amount)
 
     cash_flow_trend = []
-    for i in range(30):
-        d = start_30 + timedelta(days=i)
+    for i in range(trend_days):
+        d = trend_start + timedelta(days=i)
         inc = daily_inc[d]
         exp = daily_exp[d]
         cash_flow_trend.append({
@@ -214,12 +247,19 @@ def get_dashboard_charts(db: Session, user_id: UUID, months: int = 6) -> dict:
     }
 
 
-def generate_personalized_insights(db: Session, user_id: UUID) -> List[dict]:
+def generate_personalized_insights(
+    db: Session,
+    user_id: UUID,
+    year: Optional[int] = None,
+    month: Optional[int] = None,
+) -> List[dict]:
     """Generate factual insights strictly from the authenticated user's database records."""
-    today = date.today()
-    m_start, m_end = _month_bounds(today.year, today.month)
-    py, pm = _prev_month(today.year, today.month)
+    sel_year, sel_month, sel_date, is_current_month, today = _resolve_period(year, month)
+    m_start, m_end = _month_bounds(sel_year, sel_month)
+    py, pm = _prev_month(sel_year, sel_month)
     pm_start, pm_end = _month_bounds(py, pm)
+    period_phrase = "this month" if is_current_month else f"in {sel_date.strftime('%B %Y')}"
+    prev_phrase = "last month" if is_current_month else f"in {date(py, pm, 1).strftime('%B %Y')}"
 
     insights = []
     profile = db.query(UserProfile).filter(UserProfile.user_id == user_id).first()
@@ -237,6 +277,13 @@ def generate_personalized_insights(db: Session, user_id: UUID) -> List[dict]:
     )
 
     if not curr_txs and not prev_txs:
+        if not is_current_month:
+            return [{
+                "type": "no_data",
+                "severity": "info",
+                "title": f"No transactions recorded {period_phrase}",
+                "message": f"Select another month or import a statement covering {sel_date.strftime('%B %Y')} to view monthly insights.",
+            }]
         return [{
             "type": "onboarding",
             "severity": "info",
@@ -244,7 +291,7 @@ def generate_personalized_insights(db: Session, user_id: UUID) -> List[dict]:
             "message": "Record expenses manually or import a CSV/XLSX/PDF bank statement to unlock personalized spending insights and predictions.",
         }]
 
-    # Category comparison vs last month
+    # Category comparison vs previous month
     curr_by_cat: Dict[str, Decimal] = defaultdict(lambda: Decimal("0.00"))
     prev_by_cat: Dict[str, Decimal] = defaultdict(lambda: Decimal("0.00"))
     for t in curr_txs:
@@ -262,7 +309,7 @@ def generate_personalized_insights(db: Session, user_id: UUID) -> List[dict]:
                 "type": "spending_increase",
                 "severity": "warning",
                 "title": f"{cat_name} spending is up {pct_up:.0f}%",
-                "message": f"You spent {format_inr(cur_amt)} on {cat_name} this month vs {format_inr(prev_amt)} last month.",
+                "message": f"You spent {format_inr(cur_amt)} on {cat_name} {period_phrase} vs {format_inr(prev_amt)} {prev_phrase}.",
             })
             if len(insights) >= 2:
                 break
@@ -276,7 +323,7 @@ def generate_personalized_insights(db: Session, user_id: UUID) -> List[dict]:
                 "type": "savings_goal",
                 "severity": "success",
                 "title": "Monthly savings target achieved",
-                "message": f"Your net savings this month ({format_inr(totals['savings'])}) meet your {format_inr(savings_target)} target.",
+                "message": f"Your net savings {period_phrase} ({format_inr(totals['savings'])}) meet your {format_inr(savings_target)} target.",
             })
         elif totals["savings"] >= savings_target * Decimal("0.7"):
             gap = savings_target - totals["savings"]
@@ -287,26 +334,27 @@ def generate_personalized_insights(db: Session, user_id: UUID) -> List[dict]:
                 "message": f"You are {format_inr(gap)} away from your {format_inr(savings_target)} monthly savings target.",
             })
 
-    # Upcoming recurring payments in next 7 days
-    soon = today + timedelta(days=7)
-    upcoming_subs = (
-        db.query(Subscription)
-        .filter(
-            Subscription.user_id == user_id,
-            Subscription.status == "active",
-            Subscription.next_due_date >= today,
-            Subscription.next_due_date <= soon,
+    # Upcoming recurring payments in next 7 days (relevant for current month view only)
+    if is_current_month:
+        soon = today + timedelta(days=7)
+        upcoming_subs = (
+            db.query(Subscription)
+            .filter(
+                Subscription.user_id == user_id,
+                Subscription.status == "active",
+                Subscription.next_due_date >= today,
+                Subscription.next_due_date <= soon,
+            )
+            .all()
         )
-        .all()
-    )
-    if upcoming_subs:
-        total_due = sum((to_decimal(s.amount) for s in upcoming_subs), Decimal("0.00"))
-        insights.append({
-            "type": "recurring_due",
-            "severity": "info",
-            "title": f"{len(upcoming_subs)} recurring payment{'s' if len(upcoming_subs) > 1 else ''} due soon",
-            "message": f"Upcoming subscriptions/bills total {format_inr(total_due)} over the next 7 days.",
-        })
+        if upcoming_subs:
+            total_due = sum((to_decimal(s.amount) for s in upcoming_subs), Decimal("0.00"))
+            insights.append({
+                "type": "recurring_due",
+                "severity": "info",
+                "title": f"{len(upcoming_subs)} recurring payment{'s' if len(upcoming_subs) > 1 else ''} due soon",
+                "message": f"Upcoming subscriptions/bills total {format_inr(total_due)} over the next 7 days.",
+            })
 
     # Review inbox reminder
     review_count = (
@@ -329,7 +377,7 @@ def generate_personalized_insights(db: Session, user_id: UUID) -> List[dict]:
             "type": "top_category",
             "severity": "info",
             "title": f"Top expense category: {top_cat}",
-            "message": f"{top_cat} accounts for {format_inr(top_val)} of your recorded spending this month.",
+            "message": f"{top_cat} accounts for {format_inr(top_val)} of your recorded spending {period_phrase}.",
         })
 
     return insights[:5]

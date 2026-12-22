@@ -4,6 +4,7 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   Bot,
+  Calendar,
   PiggyBank,
   Plus,
   ShieldCheck,
@@ -29,12 +30,20 @@ import {
   YAxis,
 } from 'recharts'
 import { AlertBanner, Badge, MetricCard, PageHeader, Spinner } from '../components/UI'
+import { usePeriod } from '../context/PeriodContext'
 import api from '../services/api'
 import { formatINR } from '../utils/format'
 
 const CHART_COLORS = ['#1e3a8a', '#2563eb', '#10b981', '#f97316', '#8b5cf6', '#0ea5e9', '#ec4899', '#64748b']
 
 export default function DashboardPage() {
+  const {
+    monthOptions,
+    selectedPeriod,
+    setSelectedPeriod,
+    selectedOption: selectedOpt,
+    isCurrentMonth,
+  } = usePeriod()
   const [summary, setSummary] = useState(null)
   const [charts, setCharts] = useState(null)
   const [insights, setInsights] = useState([])
@@ -44,10 +53,12 @@ export default function DashboardPage() {
 
   useEffect(() => {
     let active = true
+    const qs = `year=${selectedOpt.year}&month=${selectedOpt.month}`
+    setError('')
     Promise.all([
-      api.get('/dashboard/summary'),
-      api.get('/dashboard/charts?months=6'),
-      api.get('/dashboard/insights'),
+      api.get(`/dashboard/summary?${qs}`),
+      api.get(`/dashboard/charts?months=6&${qs}`),
+      api.get(`/dashboard/insights?${qs}`),
       api.get('/safe-to-spend'),
     ])
       .then(([s, c, i, st]) => {
@@ -64,14 +75,31 @@ export default function DashboardPage() {
         if (active) setLoading(false)
       })
     return () => { active = false }
-  }, [])
+  }, [selectedOpt.year, selectedOpt.month])
 
   if (loading) return <Spinner label="Loading your financial overview..." />
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Financial Overview"
+        title={
+          <span className="inline-flex flex-wrap items-center gap-3">
+            <span>Financial Overview</span>
+            <span className="relative inline-flex items-center">
+              <Calendar className="h-3.5 w-3.5 text-slate-400 pointer-events-none absolute left-3" />
+              <select
+                aria-label="Select month"
+                value={selectedPeriod}
+                onChange={(e) => setSelectedPeriod(e.target.value)}
+                className="input py-1.5 pl-8 pr-7 text-sm font-semibold w-auto cursor-pointer"
+              >
+                {monthOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </span>
+          </span>
+        }
         subtitle={summary ? `Live snapshot for ${summary.period_label}` : 'Real-time analytics from your records'}
         actions={
           <>
@@ -99,7 +127,7 @@ export default function DashboardPage() {
           <MetricCard
             label="Current Balance"
             value={formatINR(summary.current_balance)}
-            sub="Available recorded balance"
+            sub={isCurrentMonth ? 'Available recorded balance' : 'Latest available balance'}
             icon={Wallet}
           />
           <MetricCard
@@ -234,7 +262,9 @@ export default function DashboardPage() {
           {/* Income vs Expenses */}
           <div className="lg:col-span-7 card p-6">
             <h2 className="text-base font-bold mb-1">Income vs Expenses</h2>
-            <p className="text-xs text-slate-500 mb-4">Monthly comparison across the last 6 months</p>
+            <p className="text-xs text-slate-500 mb-4">
+              {isCurrentMonth ? 'Monthly comparison across the last 6 months' : `6 months ending ${selectedOpt.label}`}
+            </p>
             <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={charts.income_vs_expenses}>
@@ -253,10 +283,12 @@ export default function DashboardPage() {
           {/* Spending Breakdown */}
           <div className="lg:col-span-5 card p-6">
             <h2 className="text-base font-bold mb-1">Spending Breakdown</h2>
-            <p className="text-xs text-slate-500 mb-4">Current month category distribution</p>
+            <p className="text-xs text-slate-500 mb-4">
+              {isCurrentMonth ? 'Current month category distribution' : `${selectedOpt.label} category distribution`}
+            </p>
             {charts.spending_breakdown.length === 0 ? (
               <div className="h-72 flex items-center justify-center text-sm text-slate-400">
-                No expenses recorded this month yet.
+                {isCurrentMonth ? 'No expenses recorded this month yet.' : `No expenses recorded for ${selectedOpt.label}.`}
               </div>
             ) : (
               <div className="h-72">
@@ -286,7 +318,9 @@ export default function DashboardPage() {
 
           {/* Daily Cash Flow Trend */}
           <div className="lg:col-span-7 card p-6">
-            <h2 className="text-base font-bold mb-1">30-Day Cash Flow Trend</h2>
+            <h2 className="text-base font-bold mb-1">
+              {isCurrentMonth ? '30-Day Cash Flow Trend' : `Cash Flow Trend (${selectedOpt.label})`}
+            </h2>
             <p className="text-xs text-slate-500 mb-4">Daily net cash flow (income − expenses)</p>
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
