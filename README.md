@@ -1,162 +1,360 @@
-# CashBuddy AI
+# CashBuddy AI 💸
 
-**Track Better. Spend Smarter. Save More.**
+### Track Better. Spend Smarter. Save More.
 
-CashBuddy AI is a full-stack, AI-powered personal financial health and cash-flow copilot built for individuals in India. It helps users answer three essential questions:
+**An AI-powered Personal Financial Health & Cash-Flow Copilot.**
 
-1. **Where is my money going?** — Expense tracking, CSV/XLSX/PDF bank statement imports, and 4-layer hybrid categorization.
-2. **Where will my money go next?** — Cash-flow forecasting (7 / 30 / 90 days), recurring payment detection, and Safe-to-Spend limits.
-3. **How can I save more money?** — Smart budgets, savings goals, Financial Health Score, What-If Simulator, and a backend-grounded AI assistant.
+CashBuddy AI helps individuals understand their spending habits, manage their money, plan savings, and make smarter financial decisions through intelligent financial tracking and AI-powered insights.
 
----
-
-## Technology Stack
-
-- **Frontend:** React 18, Vite, Tailwind CSS, React Router v6, Axios, Recharts, Lucide React
-- **Backend:** Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic
-- **Database:** PostgreSQL (production/staging via `psycopg[binary]`, SQLite supported for isolated automated tests and local zero-dependency preview)
-- **Data & ML:** Pandas, NumPy, OpenPyXL, pypdf, Scikit-learn (`TfidfVectorizer` + `LogisticRegression`, `LinearRegression`)
-- **Reports:** ReportLab (PDF), CSV
-- **AI Assistant:** Configurable Gemini API (`GEMINI_API_KEY`) or OpenAI-compatible API, with strict backend data grounding and a deterministic local fallback
-- **Security:** Argon2id password hashing, JWT access tokens, rotating hashed refresh tokens, 6-digit single-use hashed OTP verification, rate limiting, user-level authorization, audit logs
+🌐 **Live Application:** https://cashbuddy-ai.vercel.app
 
 ---
 
-## Project Structure
+## 🚀 Overview
+
+Managing personal finances shouldn't require complicated spreadsheets or multiple applications.
+
+CashBuddy AI brings essential financial management tools together in one platform, helping users understand:
+
+- **Where is my money going?** Track income, expenses, transactions and spending categories.
+- **Where will my money go next?** Monitor recurring payments, budgets and projected cash flow.
+- **How can I save more?** Set savings goals, monitor financial health and receive intelligent financial insights.
+
+The platform combines financial data analysis, automated categorization, forecasting and an AI-powered assistant to provide a unified personal finance experience.
+
+## ✨ Key Features
+
+### 1. Personal Finance Dashboard
+- Overview of current balance, income and expenses.
+- Monthly savings and cash-flow summaries.
+- Financial Health Score.
+- Visual spending analytics and transaction history.
+
+### 2. Transaction Management
+- Add, edit and delete transactions.
+- Categorize income and expenses.
+- Search and filter financial records.
+- Import financial statements.
+- Automatic transaction categorization.
+
+### 3. Smart Budgeting & Savings
+- Create monthly budgets.
+- Set personalized savings goals.
+- Monitor budget utilization.
+- Track savings progress.
+
+### 4. Cash-Flow Intelligence
+- Cash-flow forecasting.
+- Safe-to-Spend estimation.
+- Recurring payment detection.
+- Subscription monitoring.
+- Financial trend analysis.
+
+### 5. AI Financial Assistant
+- Ask questions about personal finances.
+- Get spending insights and financial explanations.
+- Receive personalized savings recommendations.
+- Explore financial scenarios using what-if analysis.
+- Get answers grounded in available financial data.
+
+### 6. Reports & Data Management
+- Import CSV and Excel statements.
+- Generate financial reports.
+- Export financial information.
+- Manage account settings and preferences.
+
+### 7. Authentication & Security
+- Email and password registration.
+- Secure login and session management.
+- Argon2id password hashing.
+- JWT authentication and refresh-token rotation.
+- Secure password recovery.
+- User-level data isolation.
+
+---
+
+## 🛠️ Technology Stack
+
+| Layer | Technologies |
+|---|---|
+| Frontend | React 18, Vite, Tailwind CSS |
+| Routing | React Router |
+| API Communication | Axios |
+| Data Visualization | Recharts |
+| Backend | Python 3.12, FastAPI |
+| Database | PostgreSQL, SQLAlchemy |
+| Migrations | Alembic |
+| Data Processing | Pandas, NumPy |
+| Machine Learning | Scikit-learn |
+| AI Integration | Google Gemini API |
+| Authentication | JWT, Argon2id |
+| Reports | ReportLab, CSV |
+| Frontend Deployment | Vercel |
+| Backend Deployment | Render |
+| Database Hosting | Neon PostgreSQL |
+
+---
+
+## 🏗️ System Architecture
 
 ```text
-cashbuddy-ai/
-├── frontend/                  # React + Vite + Tailwind CSS (Vercel-ready)
+                 USER
+                   |
+                   v
+          React + Vite Frontend
+                 (Vercel)
+                   |
+                   | REST API
+                   v
+           FastAPI Backend
+                 (Render)
+                   |
+          +--------+---------+
+          |        |         |
+          v        v         v
+       Neon DB   AI Engine  ML Engine
+       PostgreSQL Gemini   Scikit-learn
+          |        |         |
+          +--------+---------+
+                   |
+                   v
+          Financial Insights
+          Reports & Forecasts
+                   |
+                   v
+                  USER
+```
+
+---
+
+## 📂 Project Structure
+
+```text
+CashBuddyAI/
+│
+├── frontend/
+│   ├── public/
 │   ├── src/
-│   │   ├── components/        # Reusable UI primitives & Logo
-│   │   ├── context/           # AuthContext & ThemeContext
-│   │   ├── layouts/           # Responsive AppLayout (Sidebar + Topbar)
-│   │   ├── pages/             # All 23 application pages
-│   │   ├── services/          # Axios client with silent JWT refresh queue
-│   │   ├── utils/             # INR formatting, date helpers, error extraction
-│   │   ├── App.jsx
-│   │   └── main.jsx
+│   │   ├── components/
+│   │   ├── context/
+│   │   ├── layouts/
+│   │   ├── pages/
+│   │   ├── services/
+│   │   └── utils/
 │   ├── package.json
-│   ├── vercel.json
-│   └── .env.example
-├── backend/                   # Modular FastAPI backend (Render-ready)
+│   └── vite.config.js
+│
+├── backend/
 │   ├── app/
-│   │   ├── ai/                # Grounded AI financial assistant
-│   │   ├── api/routes/        # auth, users, transactions, imports, planning, intelligence
-│   │   ├── core/              # config, database (GUID type), security, rate_limit, exceptions
-│   │   ├── ml/                # hybrid categorization engine & cash-flow forecasting engine
-│   │   ├── models/            # 22 normalized SQLAlchemy models
-│   │   ├── schemas/           # Pydantic v2 request/response schemas
-│   │   ├── services/          # email, audit, category, statement parser, recurring, intelligence, reports
-│   │   ├── utils/             # Decimal money helpers & default categories/keywords
-│   │   └── main.py
-│   ├── migrations/            # Alembic migrations
-│   ├── tests/                 # Pytest end-to-end test suite
-│   ├── seed_demo.py           # Optional labelled demo account seed script
-│   ├── requirements.txt
-│   └── .env.example
+│   │   ├── ai/
+│   │   ├── api/
+│   │   │   └── routes/
+│   │   ├── core/
+│   │   ├── ml/
+│   │   ├── models/
+│   │   ├── schemas/
+│   │   ├── services/
+│   │   └── utils/
+│   ├── migrations/
+│   ├── tests/
+│   └── requirements.txt
+│
 ├── docs/
-│   ├── architecture.md
-│   ├── database-schema.md
-│   ├── api-documentation.md
-│   └── deployment-guide.md
-├── docker-compose.yml         # PostgreSQL 16 + Backend + Frontend
-├── render.yaml                # Render Blueprint deployment config
+├── docker-compose.yml
+├── render.yaml
 └── README.md
 ```
 
 ---
 
-## Quick Start (Local Development)
+## ⚙️ Local Installation & Setup
 
-### 1. Prerequisites
+### Prerequisites
+
+Install the following:
+
 - Python 3.12+
 - Node.js 20+
-- PostgreSQL 16 (or Docker Desktop to run `docker compose up postgres`)
+- npm
+- PostgreSQL (or a compatible local SQLite setup)
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/mayurmore1365/CashBuddyAI.git
+cd CashBuddyAI
+```
 
 ### 2. Backend Setup
 
 ```bash
 cd backend
+
 python -m venv .venv
+```
 
-# Windows PowerShell
-.\.venv\Scripts\activate
-# macOS / Linux
+Activate the virtual environment.
+
+**Windows PowerShell:**
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+**macOS / Linux:**
+
+```bash
 source .venv/bin/activate
+```
 
+Install dependencies:
+
+```bash
 pip install -r requirements.txt
-copy .env.example .env   # Windows (or: cp .env.example .env)
 ```
 
-Edit `backend/.env` with your PostgreSQL `DATABASE_URL` and strong random `SECRET_KEY`.
+Create your local environment file:
 
-For quick local evaluation **without** PostgreSQL installed, you may set:
-```env
-DATABASE_URL=sqlite:///./cashbuddy_dev.db
-ALLOW_DEV_OTP_PREVIEW=true
-```
-> **Note:** Never enable `ALLOW_DEV_OTP_PREVIEW=true` in production.
-
-Run migrations (PostgreSQL):
 ```bash
-alembic revision --autogenerate -m "initial schema"
-alembic upgrade head
+copy .env.example .env
 ```
 
-Optional: seed the clearly labelled demo account (`demo@cashbuddy.ai` / `DemoPass@123`):
+On macOS/Linux:
+
 ```bash
-python seed_demo.py
+cp .env.example .env
 ```
 
-Start the FastAPI backend:
+Configure the required database connection and a strong secret key in `backend/.env`.
+
+For a local SQLite development setup, use an appropriate SQLite database URL supported by the project configuration.
+
+Start the backend:
+
 ```bash
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
-API Swagger docs are available at `http://127.0.0.1:8000/docs`.
+
+Backend API:
+
+http://127.0.0.1:8000
+
+Swagger API documentation:
+
+http://127.0.0.1:8000/docs
 
 ### 3. Frontend Setup
+
+Open another terminal:
 
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
-Open `http://localhost:5173`. Vite proxies `/api` requests automatically to `http://127.0.0.1:8000`.
 
-### 4. Running Automated Tests
+Open:
+
+http://localhost:5173
+
+Configure the frontend API base URL using the appropriate environment variable documented in `frontend/.env.example`.
+
+### 4. Run Backend Tests
+
+From the backend directory:
 
 ```bash
-cd backend
-.\.venv\Scripts\pytest.exe -v tests/test_cashbuddy.py
+pytest -v tests/test_cashbuddy.py
 ```
 
 ---
 
-## External Service Configuration
+## 🔑 Environment Variables
 
-External APIs are never exposed to the frontend and are cleanly configured through `backend/.env`:
+Keep credentials and API keys on the backend. Never commit real secrets to GitHub.
 
-| Feature | Env Variables | Behavior When Unconfigured |
-| --- | --- | --- |
-| **Email OTP & Reset** | `EMAIL_PROVIDER=resend` + `RESEND_API_KEY` (or `sendgrid` + `SENDGRID_API_KEY`) | Clearly reports `provider_not_configured`; does not claim email was sent |
-| **AI Assistant** | `AI_PROVIDER=gemini` + `GEMINI_API_KEY` (or `openai_compatible`) | Falls back to CashBuddy's deterministic backend-grounded query engine |
-| **Account Aggregator** | Future regulated integration | Clearly labeled *Coming Soon – Requires eligible regulated ecosystem participation* |
+Common backend configuration includes:
 
----
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | Database connection |
+| `SECRET_KEY` | JWT and application security |
+| `GEMINI_API_KEY` | Gemini AI integration |
+| `AI_PROVIDER` | AI provider selection |
+| `EMAIL_PROVIDER` | Email service selection |
+| `RESEND_API_KEY` | Resend email integration |
+| `ALLOW_DEV_RESET_PREVIEW` | Development-only password-reset preview setting |
 
-## Security Highlights
+Use the supplied `.env.example` files as the source of truth for all required settings.
 
-- Passwords hashed with **Argon2id**
-- **6-digit OTPs** expire in 5 minutes, are single-use, HMAC-SHA256 hashed, rate-limited, and locked after max attempts
-- **JWT access tokens** + rotating **refresh tokens** with reuse-detection family revocation
-- All monetary columns use `DECIMAL/NUMERIC(14, 2)` and Python `Decimal` arithmetic
-- Strict user ownership enforced on every financial query and AI tool call
-- Uploaded statements stored privately outside the web root with extension, size, and magic-byte validation
-- Complete JSON data export, CSV/PDF reports, session revocation, audit logs, and permanent account deletion
+**Important:** Email delivery depends on the selected provider's sender verification and recipient restrictions. A configured email API does not guarantee delivery to every recipient.
 
 ---
 
-## Deployment
+## 🔐 Security
 
-See [docs/deployment-guide.md](docs/deployment-guide.md) for Vercel (frontend), Render (backend), and managed PostgreSQL setup instructions.
+CashBuddy AI incorporates several security practices:
+
+- Argon2id password hashing.
+- JWT-based authentication.
+- Refresh-token rotation and reuse detection.
+- Secure password-reset tokens.
+- Rate limiting on authentication endpoints.
+- User-level authorization and financial data isolation.
+- Private handling of uploaded financial statements.
+- Environment-based secret management.
+- Audit logging.
+
+Passwords and API credentials should never be stored in source code or committed to the repository.
+
+---
+
+## ☁️ Deployment Architecture
+
+The production application uses separate hosting services:
+
+| Component | Platform |
+|---|---|
+| Frontend | Vercel |
+| Backend API | Render |
+| PostgreSQL Database | Neon |
+| AI Service | Google Gemini API |
+| Email Service | Resend |
+
+**Production Links**
+
+- Application: https://cashbuddy-ai.vercel.app
+- Backend Health: https://cashbuddy-backend-uxqb.onrender.com/api/health
+- Backend API Docs: https://cashbuddy-backend-uxqb.onrender.com/docs
+
+---
+
+## 🔮 Future Scope
+
+Potential future improvements include:
+
+- Account Aggregator ecosystem integration.
+- More advanced conversational financial coaching.
+- Enhanced predictive financial analytics.
+- Improved transaction intelligence.
+- Automated financial goal recommendations.
+- More personalized financial planning.
+
+---
+
+## 🎯 Problem Statement
+
+**FT-05: AI-Based Personal Financial Health & Cash-Flow Copilot**
+
+CashBuddy AI aims to make personal financial management more accessible, understandable and intelligent by combining financial tracking, predictive analytics and AI-powered assistance in a single platform.
+
+---
+
+## 👨‍💻 Project
+
+**CashBuddy AI — Track Better. Spend Smarter. Save More.**
+
+GitHub Repository: https://github.com/mayurmore1365/CashBuddyAI
+
+Live Application: https://cashbuddy-ai.vercel.app
+
